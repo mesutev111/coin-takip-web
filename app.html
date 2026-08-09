@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Coin Takip</title>
+<style>
+  :root{
+    --green:#3FD474;
+    --red:#FF6B5E;
+    --ink:#E6EDF3;
+    --muted:#8B949E;
+    --border:#2A313C;
+    --bg:#0D1117;
+    --panel:#0D1117;
+    --surface:#161B22;
+    --hit-bg:rgba(63,212,116,0.10);
+    --hit:#3FD474;
+    --note:#FFC24B;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;background:var(--panel);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+    min-height:100vh;
+  }
+  .mono{font-family:ui-monospace,"JetBrains Mono","SF Mono",Menlo,Consolas,monospace;font-variant-numeric:tabular-nums;}
+
+  header{
+    display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;
+    padding:16px 26px;border-bottom:2px solid var(--border);background:var(--surface);
+    position:sticky;top:0;z-index:10;
+  }
+  .brand{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;}
+  .brand h1{font-size:18px;font-weight:800;letter-spacing:0.03em;margin:0;color:var(--ink);}
+  .status{font-size:12px;color:var(--muted);}
+  .status .mono{color:var(--muted);}
+  .status.err{color:var(--red);font-weight:600;}
+
+  .actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+  button{
+    font-family:inherit;cursor:pointer;border-radius:6px;
+    font-size:13px;font-weight:700;padding:9px 14px;transition:filter .15s,transform .1s;
+  }
+  button:active{transform:scale(0.97);}
+  .btn-primary{background:var(--green);color:#062412;border:2px solid var(--border);}
+  .btn-primary:hover{filter:brightness(1.1);}
+  .btn-ghost{background:var(--surface);color:var(--ink);border:2px solid var(--border);}
+  .btn-ghost:hover{background:#20272f;}
+  .btn-ghost.active{background:var(--green);color:#062412;border-color:var(--green);}
+  .btn-icon{background:transparent;color:var(--muted);border:none;padding:2px 6px;font-size:13px;}
+  .btn-icon:hover{color:var(--red);}
+  .btn-sm{padding:7px 10px;font-size:12px;}
+
+  main{padding:24px 26px 60px;max-width:1300px;margin:0 auto;}
+
+  .empty{
+    text-align:center;padding:70px 20px;color:var(--muted);
+    border:2px dashed var(--border);border-radius:8px;margin-top:20px;background:var(--surface);
+  }
+  .empty .big{font-size:15px;color:var(--ink);font-weight:700;margin-bottom:6px;}
+
+  /* Dashboard */
+  .dashboard{
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:18px;
+  }
+  .stat-card{
+    background:var(--surface);border:2px solid var(--border);border-radius:10px;padding:14px 16px;
+  }
+  .stat-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;font-weight:700;}
+  .stat-value{font-size:20px;font-weight:800;margin-top:6px;color:var(--ink);}
+  .stat-value.green{color:var(--green);}
+  .stat-value.red{color:var(--red);}
+
+  .nearest-panel{
+    grid-column:1/-1;background:var(--surface);border:2px solid var(--border);border-radius:10px;padding:14px 16px;
+  }
+  .nearest-title{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;font-weight:700;margin-bottom:10px;}
+  .nearest-list{display:flex;flex-direction:column;gap:8px;}
+  .nearest-row{display:flex;align-items:center;justify-content:space-between;font-size:13px;gap:10px;flex-wrap:wrap;}
+  .nearest-row .coin-tag{color:var(--red);font-weight:800;}
+  .nearest-row .dist-bar-wrap{flex:1;min-width:120px;height:6px;background:var(--border);border-radius:3px;overflow:hidden;}
+  .nearest-row .dist-bar{height:100%;background:var(--note);}
+  .nearest-row .dist-pct{font-weight:700;color:var(--note);min-width:60px;text-align:right;}
+  .nearest-empty{color:var(--muted);font-size:13px;}
+
+  .toolbar{display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap;}
+  .toolbar input[type="text"]{
+    flex:1;min-width:200px;background:var(--surface);border:1px solid var(--border);border-radius:6px;
+    color:var(--ink);padding:9px 12px;font-size:13px;font-family:inherit;
+  }
+  .toolbar input[type="text"]:focus{outline:none;border-color:var(--green);}
+
+  .table-wrap{
+    border:2px solid var(--border);border-radius:6px;overflow:hidden;
+    background:var(--surface);overflow-x:auto;
+  }
+  table{width:100%;border-collapse:collapse;}
+  thead th{
+    background:var(--surface);color:var(--green);font-size:12px;font-weight:800;
+    text-transform:uppercase;letter-spacing:0.04em;text-align:left;white-space:nowrap;
+    padding:12px 14px;border-bottom:2px solid var(--border);border-right:1px solid var(--border);
+  }
+  thead th:last-child{border-right:none;}
+  tbody td{
+    padding:14px;border-bottom:1px solid var(--border);border-right:1px solid var(--border);
+    vertical-align:top;font-size:13px;
+  }
+  tbody td:last-child{border-right:none;}
+  tbody tr:last-child td{border-bottom:none;}
+  tbody tr.hit{background:var(--hit-bg);}
+  tbody tr.dragging{opacity:0.4;}
+  tbody tr.drag-over{box-shadow:inset 0 2px 0 var(--green);}
+
+  .drag-handle{cursor:grab;color:var(--muted);font-size:14px;user-select:none;margin-right:4px;}
+  .drag-handle.disabled{opacity:0.25;cursor:not-allowed;}
+  .row-num{color:var(--muted);font-weight:700;text-align:center;white-space:nowrap;}
+
+  .coin-symbol{color:var(--red);font-weight:800;font-size:14px;text-decoration:none;cursor:pointer;}
+  .coin-symbol:hover{text-decoration:underline;}
+  .coin-fullname{color:var(--muted);font-size:11px;margin-top:2px;}
+  .amount-row{display:flex;align-items:center;gap:5px;margin-top:8px;}
+  .amount-row input{
+    width:80px;border:1px solid var(--border);border-radius:5px;color:var(--ink);
+    background:var(--panel);padding:5px 7px;font-size:11px;font-family:inherit;
+  }
+  .amount-row label{font-size:10px;color:var(--muted);}
+  .amount-value{font-size:11px;color:var(--muted);margin-top:3px;}
+
+  .price{font-weight:800;font-size:15px;color:var(--ink);}
+  .price.na{color:var(--muted);font-weight:500;font-size:12px;}
+  .change24{font-size:12px;font-weight:700;margin-top:4px;}
+  .change24.up{color:var(--green);}
+  .change24.down{color:var(--red);}
+  .change24.na{color:var(--muted);font-weight:500;}
+
+  .alarm-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px;}
+  .alarm-list li{
+    color:var(--red);font-weight:700;font-size:12.5px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+  }
+  .alarm-list li.done{color:var(--hit);}
+  .alarm-list li .dist{font-weight:600;font-size:11px;color:var(--note);}
+  .alarm-list li.done .dist{color:var(--hit);}
+  .alarm-list li .lvl-x{
+    background:transparent;border:none;color:var(--muted);opacity:0.6;font-size:11px;
+    cursor:pointer;padding:0 2px;
+  }
+  .alarm-list li .lvl-x:hover{opacity:1;color:var(--red);}
+  .tag-hit{
+    display:inline-block;font-size:10px;font-weight:800;color:#062412;background:var(--hit);
+    border-radius:4px;padding:1px 6px;margin-bottom:6px;letter-spacing:0.03em;
+  }
+
+  .alert-add{display:flex;gap:6px;margin-top:8px;}
+  .alert-add input{
+    width:90px;border:1px solid var(--border);border-radius:5px;color:var(--ink);
+    background:var(--panel);
+    padding:6px 8px;font-size:12px;font-family:inherit;
+  }
+  .alert-add input:focus{outline:none;border-color:var(--green);}
+  .alert-add button{padding:6px 10px;font-size:12px;}
+
+  .row-remove{white-space:nowrap;text-align:center;}
+
+  .note-btn{
+    display:block;width:100%;text-align:left;background:transparent;color:var(--muted);
+    border:1px dashed var(--border);border-radius:6px;padding:8px 10px;font-size:12px;
+    font-weight:500;font-family:inherit;white-space:normal;word-break:break-word;
+  }
+  .note-btn:hover{background:#20272f;}
+  .note-btn.has-note{
+    color:var(--note);border:1px solid var(--note);background:rgba(255,194,75,0.08);font-weight:600;
+  }
+
+  /* Modal */
+  .overlay{
+    position:fixed;inset:0;background:rgba(0,0,0,0.55);display:none;
+    align-items:flex-start;justify-content:center;padding-top:14vh;z-index:100;
+  }
+  .overlay.show{display:flex;}
+  .modal{
+    background:var(--surface);border:2px solid var(--border);border-radius:10px;
+    width:420px;max-width:90vw;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,0.6);
+  }
+  .modal h2{margin:0 0 12px;font-size:15px;color:var(--ink);}
+  .modal input{
+    width:100%;border:1px solid var(--border);border-radius:6px;color:var(--ink);
+    background:var(--panel);
+    padding:11px 12px;font-size:14px;font-family:inherit;
+  }
+  .modal input:focus{outline:none;border-color:var(--green);}
+  .modal textarea{
+    width:100%;border:1px solid var(--border);border-radius:6px;color:var(--ink);
+    background:var(--panel);padding:11px 12px;font-size:14px;font-family:inherit;
+    resize:vertical;min-height:120px;
+  }
+  .modal textarea:focus{outline:none;border-color:var(--green);}
+  .results{margin-top:10px;max-height:280px;overflow-y:auto;}
+  .result-row{
+    display:flex;justify-content:space-between;align-items:center;
+    padding:10px 8px;border-radius:6px;cursor:pointer;
+  }
+  .result-row:hover{background:#20272f;}
+  .result-row .rname{font-size:13px;}
+  .result-row .rsym{font-size:11px;color:var(--muted);}
+  .modal-footer{display:flex;justify-content:flex-end;margin-top:14px;gap:8px;flex-wrap:wrap;}
+  .hint{font-size:11px;color:var(--muted);margin-top:8px;}
+
+  #roleBadge{font-weight:700;padding:5px 10px;border-radius:6px;border:1px solid var(--border);}
+  #roleBadge.admin{color:var(--green);border-color:var(--green);}
+  #roleBadge.guest{color:var(--note);border-color:var(--note);}
+
+  /* Guest modunda tüm düzenleme kontrolleri gizlenir/pasifleşir */
+  body.guest-mode .edit-only{display:none !important;}
+  body.guest-mode .amount-row input,
+  body.guest-mode .alert-add input,
+  body.guest-mode .alert-add button{opacity:0.4;pointer-events:none;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>COİN TAKİP LİSTESİ</h1>
+    <span class="status" id="statusText">son güncelleme: <span class="mono" id="lastUpdated">—</span></span>
+  </div>
+  <div class="actions">
+    <span id="roleBadge" class="status" style="margin-right:6px;"></span>
+    <button class="btn-ghost btn-sm edit-only" id="sortToggleBtn" title="Tetiklenen alarmları en üste taşı">🔺 Tetiklenenler Üstte</button>
+    <button class="btn-ghost btn-sm" id="exportBtn" title="Listeni JSON olarak indir">⇩ Yedek İndir</button>
+    <button class="btn-ghost btn-sm edit-only" id="importBtn" title="Yedek dosyasından geri yükle">⇧ Yedekten Yükle</button>
+    <input type="file" id="importFile" accept="application/json" style="display:none;">
+    <button class="btn-ghost" id="refreshBtn">↻ Yenile</button>
+    <button class="btn-primary edit-only" id="addBtn">＋ Coin Ekle</button>
+    <button class="btn-ghost btn-sm" id="logoutBtn">Çıkış</button>
+  </div>
+</header>
+
+<main>
+  <div id="emptyState" class="empty" style="display:none;">
+    <p class="big">Takip listen boş</p>
+    <p>Sağ üstteki <strong>＋ Coin Ekle</strong> butonuyla bir coin ekle, fiyatını canlı izle ve alım noktalarını belirle.</p>
+  </div>
+
+  <div id="mainContent" style="display:none;">
+    <div class="dashboard">
+      <div class="stat-card">
+        <div class="stat-label">Toplam Coin</div>
+        <div class="stat-value" id="statTotalCoins">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Tetiklenen Alarm</div>
+        <div class="stat-value green" id="statTriggered">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Toplam Portföy Değeri</div>
+        <div class="stat-value" id="statPortfolio">—</div>
+      </div>
+      <div class="nearest-panel">
+        <div class="nearest-title">🎯 En Yakın Alarmlar</div>
+        <div class="nearest-list" id="nearestList"></div>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <input type="text" id="filterInput" placeholder="Listede ara (coin adı veya sembolü)...">
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:4%;"></th>
+            <th style="width:4%;">#</th>
+            <th style="width:15%;">Coin Adı</th>
+            <th style="width:12%;">Güncel Fiyat</th>
+            <th style="width:20%;">Alım Fiyatları</th>
+            <th style="width:15%;">Not</th>
+            <th style="width:14%;">Yeni Alarm Ekle</th>
+            <th style="width:5%;">Sil</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h2>Coin Ekle</h2>
+    <input type="text" id="searchInput" placeholder="Coin adı veya sembolü (örn: bitcoin, BTC)" autocomplete="off">
+    <div class="results" id="results"></div>
+    <p class="hint" id="searchHint">Yazmaya başla, sonuçlar burada görünecek.</p>
+    <div class="modal-footer">
+      <button class="btn-ghost" id="closeModal">Kapat</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="noteOverlay">
+  <div class="modal">
+    <h2 id="noteModalTitle">Not</h2>
+    <textarea id="noteTextarea" placeholder="Bu coin için notunu yaz..."></textarea>
+    <div class="modal-footer">
+      <button class="btn-ghost edit-only" id="noteClear">Notu Sil</button>
+      <button class="btn-ghost" id="noteCancel">Kapat</button>
+      <button class="btn-primary edit-only" id="noteSave">Kaydet</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = "coin-takip-data-v3"; // yerel yedek/önbellek için (opsiyonel)
+const CHECK_INTERVAL_MS = 60000; // 60 sn - tam liste yenileme
+const API = "https://api.coingecko.com/api/v3";
+const MIN_GAP_MS = 1500; // CoinGecko'yu yormamak için istekler arası minimum boşluk
+const BASE_TITLE = "Coin Takip";
+
+let state = { coins: {}, order: [], sortTriggeredTop: true };
+let currentRole = "guest";
+let searchTimer = null;
+let lastRequestAt = 0;
+let noteTargetId = null;
+let filterText = "";
+let dragSourceId = null;
+let saveDebounceTimer = null;
+
+// ------------------------------------------------------------------
+// SUNUCU İLE ORTAK VERİ (admin/guest aynı listeyi görür)
+// ------------------------------------------------------------------
+async function fetchMe(){
+  const r = await fetch("/api/me");
+  if(r.status === 401){ window.location.href = "/login"; return null; }
+  const data = await r.json();
+  return data.role;
+}
+async function fetchState(){
+  const r = await fetch("/api/state");
+  if(r.status === 401){ window.location.href = "/login"; return { coins:{}, order:[], sortTriggeredTop:true }; }
+  if(!r.ok) return { coins:{}, order:[], sortTriggeredTop:true };
+  const data = await r.json();
+  if(!data.coins) data.coins = {};
+  if(!data.order) data.order = Object.keys(data.coins);
+  if(typeof data.sortTriggeredTop !== "boolean") data.sortTriggeredTop = true;
+  Object.values(data.coins).forEach(c=>{
+    if(c.note === undefined) c.note = "";
+    if(c.amount === undefined) c.amount = null;
+    if(c.change24h === undefined) c.change24h = null;
+  });
+  return data;
+}
+// Sunucuya kaydetme: admin değilse hiç istek atma (guest zaten değiştiremez).
+// Kısa aralıklı ardışık değişikliklerde tek istek atsın diye debounce'lu.
+function saveState(){
+  if(currentRole !== "admin") return;
+  // Anlık yerel yedek (tarayıcı hafızasında) - sunucuya ek olarak güvenlik ağı
+  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){}
+  clearTimeout(saveDebounceTimer);
+  saveDebounceTimer = setTimeout(async ()=>{
+    try{
+      const r = await fetch("/api/state", {
+        method: "POST",
+        headers: {"Content-Type":"application/json"},
+        body: JSON.stringify(state)
+      });
+      if(!r.ok){ setStatus("kaydedilemedi, tekrar denenecek", true); }
+    }catch(e){ setStatus("kaydedilemedi (bağlantı), tekrar denenecek", true); }
+  }, 400);
+}
+
+// ---------- İstek kuyruğu / hız sınırlama ----------
+async function throttledFetch(url, attempt = 1){
+  const wait = MIN_GAP_MS - (Date.now() - lastRequestAt);
+  if(wait > 0) await new Promise(r => setTimeout(r, wait));
+  lastRequestAt = Date.now();
+  const res = await fetch(url);
+  if(res.status === 429 && attempt <= 3){
+    setStatus(`çok fazla istek, ${attempt * 3} sn bekleniyor...`, true);
+    await new Promise(r => setTimeout(r, attempt * 3000));
+    return throttledFetch(url, attempt + 1);
+  }
+  return res;
+}
+
+function setStatus(text, isErr){
+  const el = document.getElementById("statusText");
+  el.classList.toggle("err", !!isErr);
+  el.innerHTML = isErr
+    ? text
+    : `son güncelleme: <span class="mono" id="lastUpdated">${text}</span>`;
+}
+
+// ---------- UI refs ----------
+const tbody = document.getElementById("tbody");
+const mainContent = document.getElementById("mainContent");
+const emptyState = document.getElementById("emptyState");
+const overlay = document.getElementById("overlay");
+const searchInput = document.getElementById("searchInput");
+const resultsEl = document.getElementById("results");
+const searchHint = document.getElementById("searchHint");
+const filterInput = document.getElementById("filterInput");
+const sortToggleBtn = document.getElementById("sortToggleBtn");
+
+document.getElementById("addBtn").addEventListener("click", openModal);
+document.getElementById("closeModal").addEventListener("click", closeModal);
+overlay.addEventListener("click", (e)=>{ if(e.target === overlay) closeModal(); });
+document.getElementById("refreshBtn").addEventListener("click", ()=>refreshPrices());
+
+filterInput.addEventListener("input", ()=>{
+  filterText = filterInput.value.trim().toLowerCase();
+  render();
+});
+
+sortToggleBtn.addEventListener("click", ()=>{
+  if(currentRole !== "admin") return;
+  state.sortTriggeredTop = !state.sortTriggeredTop;
+  saveState();
+  render();
+});
+
+// ---------- Yedek indir / yükle ----------
+document.getElementById("exportBtn").addEventListener("click", ()=>{
+  const blob = new Blob([JSON.stringify(state, null, 2)], {type:"application/json"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  const stamp = new Date().toISOString().slice(0,10);
+  a.href = url;
+  a.download = `coin-takip-yedek-${stamp}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+});
+
+const importFile = document.getElementById("importFile");
+document.getElementById("importBtn").addEventListener("click", ()=> { if(currentRole === "admin") importFile.click(); });
+importFile.addEventListener("change", (e)=>{
+  if(currentRole !== "admin") return;
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try{
+      const parsed = JSON.parse(reader.result);
+      if(!parsed.coins) throw new Error("geçersiz dosya");
+      const ok = confirm("Yedek yüklenecek ve mevcut listenin üzerine yazılacak. Devam edilsin mi?");
+      if(!ok) return;
+      state = {
+        coins: parsed.coins || {},
+        order: parsed.order || Object.keys(parsed.coins || {}),
+        sortTriggeredTop: typeof parsed.sortTriggeredTop === "boolean" ? parsed.sortTriggeredTop : true
+      };
+      Object.values(state.coins).forEach(c=>{
+        if(c.note === undefined) c.note = "";
+        if(c.amount === undefined) c.amount = null;
+        if(c.change24h === undefined) c.change24h = null;
+      });
+      saveState();
+      render();
+      refreshPrices();
+      alert("Yedek başarıyla yüklendi.");
+    }catch(err){
+      alert("Dosya okunamadı, geçerli bir yedek dosyası seçtiğinden emin ol.");
+    }finally{
+      importFile.value = "";
+    }
+  };
+  reader.readAsText(file);
+});
+
+function openModal(){
+  overlay.classList.add("show");
+  searchInput.value = "";
+  resultsEl.innerHTML = "";
+  searchHint.style.display = "block";
+  searchHint.textContent = "Yazmaya başla, sonuçlar burada görünecek.";
+  setTimeout(()=>searchInput.focus(), 50);
+}
+function closeModal(){ overlay.classList.remove("show"); }
+
+searchInput.addEventListener("input", ()=>{
+  clearTimeout(searchTimer);
+  const q = searchInput.value.trim();
+  if(q.length < 2){
+    resultsEl.innerHTML = "";
+    searchHint.style.display = "block";
+    searchHint.textContent = "Yazmaya başla, sonuçlar burada görünecek.";
+    return;
+  }
+  searchTimer = setTimeout(()=>doSearch(q), 450);
+});
+
+async function doSearch(q){
+  searchHint.style.display = "block";
+  searchHint.textContent = "Aranıyor...";
+  try{
+    const r = await throttledFetch(`${API}/search?query=${encodeURIComponent(q)}`);
+    if(!r.ok){
+      searchHint.textContent = "Arama şu an cevap vermiyor, birkaç saniye sonra tekrar dene.";
+      return;
+    }
+    const data = await r.json();
+    const coins = (data.coins || []).slice(0, 8);
+    if(coins.length === 0){
+      resultsEl.innerHTML = "";
+      searchHint.textContent = "Sonuç bulunamadı.";
+      return;
+    }
+    searchHint.style.display = "none";
+    resultsEl.innerHTML = coins.map(c => `
+      <div class="result-row" data-id="${c.id}" data-symbol="${c.symbol.toUpperCase()}" data-name="${escapeHtml(c.name)}">
+        <span class="rname">${escapeHtml(c.name)}</span>
+        <span class="rsym mono">${c.symbol.toUpperCase()}</span>
+      </div>
+    `).join("");
+    resultsEl.querySelectorAll(".result-row").forEach(row=>{
+      row.addEventListener("click", ()=>addCoin(row.dataset.id, row.dataset.symbol, row.dataset.name));
+    });
+  }catch(e){
+    searchHint.textContent = "Bağlantı hatası, tekrar dene.";
+  }
+}
+
+function escapeHtml(s){
+  return s.replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+async function addCoin(id, symbol, name){
+  if(currentRole !== "admin") return;
+  if(state.coins[id]){ closeModal(); return; }
+  state.coins[id] = { symbol, name, alerts: [], triggered: [], price: null, note: "", amount: null, change24h: null };
+  state.order.push(id);
+  saveState();
+  closeModal();
+  render();
+  try{
+    const r = await throttledFetch(`${API}/simple/price?ids=${id}&vs_currencies=usd&include_24hr_change=true`);
+    if(r.ok){
+      const data = await r.json();
+      if(data[id] && typeof data[id].usd === "number"){
+        state.coins[id].price = data[id].usd;
+        state.coins[id].change24h = typeof data[id].usd_24h_change === "number" ? data[id].usd_24h_change : null;
+        saveState();
+        render();
+        checkAlerts();
+      }
+    }
+  }catch(e){ /* periyodik döngü zaten deneyecek */ }
+}
+
+function removeCoin(id){
+  if(currentRole !== "admin") return;
+  delete state.coins[id];
+  state.order = state.order.filter(x => x !== id);
+  saveState();
+  render();
+}
+
+function addAlert(id, value){
+  if(currentRole !== "admin") return;
+  const coin = state.coins[id];
+  if(!coin) return;
+  if(!coin.alerts.includes(value)){
+    coin.alerts.push(value);
+    coin.alerts.sort((a,b)=>b-a);
+    saveState();
+    render();
+    checkAlerts();
+  }
+}
+function removeAlert(id, value){
+  if(currentRole !== "admin") return;
+  const coin = state.coins[id];
+  if(!coin) return;
+  coin.alerts = coin.alerts.filter(a => a !== value);
+  coin.triggered = coin.triggered.filter(a => a !== value);
+  saveState();
+  render();
+}
+
+function setAmount(id, value){
+  if(currentRole !== "admin") return;
+  const coin = state.coins[id];
+  if(!coin) return;
+  coin.amount = (value === "" || isNaN(value)) ? null : parseFloat(value);
+  saveState();
+  render();
+}
+
+// ---------- Fiyat çekme (tüm liste) ----------
+async function refreshPrices(){
+  const ids = Object.keys(state.coins);
+  if(ids.length === 0){
+    setStatus(new Date().toLocaleTimeString("tr-TR"));
+    render();
+    return;
+  }
+  try{
+    const r = await throttledFetch(`${API}/simple/price?ids=${ids.join(",")}&vs_currencies=usd&include_24hr_change=true`);
+    if(!r.ok){
+      setStatus("fiyatlar alınamadı, tekrar denenecek", true);
+      return;
+    }
+    const data = await r.json();
+    ids.forEach(id=>{
+      if(data[id] && typeof data[id].usd === "number"){
+        state.coins[id].price = data[id].usd;
+        state.coins[id].change24h = typeof data[id].usd_24h_change === "number" ? data[id].usd_24h_change : null;
+      }
+    });
+    saveState();
+    setStatus(new Date().toLocaleTimeString("tr-TR"));
+    render();
+    checkAlerts();
+  }catch(e){
+    setStatus("bağlantı hatası, tekrar denenecek", true);
+  }
+}
+
+function checkAlerts(){
+  let anyNew = false;
+  Object.entries(state.coins).forEach(([id, coin])=>{
+    if(coin.price == null) return;
+    coin.alerts.forEach(level=>{
+      if(coin.price <= level && !coin.triggered.includes(level)){
+        coin.triggered.push(level);
+        anyNew = true;
+        notify(coin, level);
+      }
+    });
+  });
+  if(anyNew){ saveState(); render(); }
+  updateTabTitle();
+}
+
+function updateTabTitle(){
+  const totalTriggered = Object.values(state.coins).reduce((sum,c)=>sum + c.triggered.length, 0);
+  document.title = totalTriggered > 0 ? `🔴 (${totalTriggered}) ${BASE_TITLE}` : BASE_TITLE;
+}
+
+function notify(coin, level){
+  if(typeof Notification !== "undefined" && Notification.permission === "granted"){
+    new Notification(`🎯 Alım noktası: ${coin.symbol}`, {
+      body: `Fiyat $${level} seviyesine ulaştı/geçti (güncel: $${coin.price}).`
+    });
+  }
+  playBeep();
+}
+
+function playBeep(){
+  try{
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = "sine"; o.frequency.value = 880;
+    g.gain.setValueAtTime(0.15, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.5);
+    o.connect(g); g.connect(ctx.destination);
+    o.start(); o.stop(ctx.currentTime + 0.5);
+  }catch(e){}
+}
+
+// ---------- Not penceresi ----------
+const noteOverlay = document.getElementById("noteOverlay");
+const noteTextarea = document.getElementById("noteTextarea");
+const noteModalTitle = document.getElementById("noteModalTitle");
+
+function openNoteModal(id){
+  const coin = state.coins[id];
+  if(!coin) return;
+  noteTargetId = id;
+  noteModalTitle.textContent = `Not — ${coin.symbol}`;
+  noteTextarea.value = coin.note || "";
+  noteTextarea.readOnly = currentRole !== "admin";
+  noteOverlay.classList.add("show");
+  setTimeout(()=>noteTextarea.focus(), 50);
+}
+function closeNoteModal(){
+  noteOverlay.classList.remove("show");
+  noteTargetId = null;
+}
+document.getElementById("noteCancel").addEventListener("click", closeNoteModal);
+document.getElementById("noteSave").addEventListener("click", ()=>{
+  if(currentRole !== "admin") return closeNoteModal();
+  if(!noteTargetId || !state.coins[noteTargetId]) return closeNoteModal();
+  state.coins[noteTargetId].note = noteTextarea.value.trim();
+  saveState();
+  closeNoteModal();
+  render();
+});
+document.getElementById("noteClear").addEventListener("click", ()=>{
+  if(currentRole !== "admin") return closeNoteModal();
+  if(!noteTargetId || !state.coins[noteTargetId]) return closeNoteModal();
+  state.coins[noteTargetId].note = "";
+  saveState();
+  closeNoteModal();
+  render();
+});
+noteOverlay.addEventListener("click", (e)=>{ if(e.target === noteOverlay) closeNoteModal(); });
+
+// ---------- Yardımcılar ----------
+function formatPrice(p){
+  if(p == null) return null;
+  if(p >= 1) return p.toLocaleString("en-US", {minimumFractionDigits:2, maximumFractionDigits:4});
+  return p.toLocaleString("en-US", {minimumFractionDigits:4, maximumFractionDigits:8});
+}
+function formatUsd(v){
+  return v.toLocaleString("en-US", {style:"currency", currency:"USD", minimumFractionDigits:2, maximumFractionDigits:2});
+}
+// alarm seviyesine olan mesafe: fiyat henüz üstteyse ne kadar % düşmesi gerektiği
+function distanceToLevel(price, level){
+  if(price == null) return null;
+  return ((price - level) / price) * 100;
+}
+
+function getDisplayOrder(){
+  let ids = state.order.filter(id => state.coins[id]); // olası tutarsızlıkları temizle
+  // order dizisinde olmayan coin varsa ekle (güvenlik için)
+  Object.keys(state.coins).forEach(id=>{ if(!ids.includes(id)) ids.push(id); });
+
+  if(filterText){
+    ids = ids.filter(id=>{
+      const c = state.coins[id];
+      return c.symbol.toLowerCase().includes(filterText) || c.name.toLowerCase().includes(filterText);
+    });
+  }
+
+  if(state.sortTriggeredTop){
+    ids = [...ids].sort((a,b)=>{
+      const ah = state.coins[a].triggered.length > 0 ? 0 : 1;
+      const bh = state.coins[b].triggered.length > 0 ? 0 : 1;
+      return ah - bh;
+    });
+  }
+  return ids;
+}
+
+// ---------- Dashboard ----------
+function renderDashboard(){
+  const allIds = Object.keys(state.coins);
+  document.getElementById("statTotalCoins").textContent = allIds.length;
+
+  const triggeredCount = allIds.reduce((sum,id)=>sum + state.coins[id].triggered.length, 0);
+  document.getElementById("statTriggered").textContent = triggeredCount;
+
+  let hasAnyAmount = false;
+  let totalValue = 0;
+  allIds.forEach(id=>{
+    const c = state.coins[id];
+    if(c.amount && c.price != null){
+      hasAnyAmount = true;
+      totalValue += c.amount * c.price;
+    }
+  });
+  document.getElementById("statPortfolio").textContent = hasAnyAmount ? formatUsd(totalValue) : "— (miktar girilmedi)";
+
+  // en yakın alarmlar
+  const candidates = [];
+  allIds.forEach(id=>{
+    const c = state.coins[id];
+    if(c.price == null) return;
+    c.alerts.forEach(level=>{
+      if(c.triggered.includes(level)) return;
+      const dist = distanceToLevel(c.price, level);
+      if(dist != null && dist >= 0){
+        candidates.push({ id, symbol: c.symbol, level, dist, price: c.price });
+      }
+    });
+  });
+  candidates.sort((a,b)=>a.dist - b.dist);
+  const top = candidates.slice(0, 5);
+  const nearestList = document.getElementById("nearestList");
+  if(top.length === 0){
+    nearestList.innerHTML = `<div class="nearest-empty">Henüz aktif (tetiklenmemiş) alarmın yok.</div>`;
+  }else{
+    nearestList.innerHTML = top.map(item=>{
+      const pct = Math.min(100, Math.max(0, 100 - item.dist)); // yaklaştıkça bar dolsun
+      return `
+        <div class="nearest-row">
+          <span class="coin-tag">${item.symbol}</span>
+          <span>hedef: $${item.level} · güncel: $${formatPrice(item.price)}</span>
+          <div class="dist-bar-wrap"><div class="dist-bar" style="width:${pct}%;"></div></div>
+          <span class="dist-pct">%${item.dist.toFixed(1)} uzakta</span>
+        </div>
+      `;
+    }).join("");
+  }
+}
+
+// ---------- Render ----------
+function render(){
+  const allCount = Object.keys(state.coins).length;
+  emptyState.style.display = allCount === 0 ? "block" : "none";
+  mainContent.style.display = allCount === 0 ? "none" : "block";
+  if(allCount === 0){ updateTabTitle(); return; }
+
+  sortToggleBtn.classList.toggle("active", state.sortTriggeredTop);
+
+  renderDashboard();
+
+  const ids = getDisplayOrder();
+  const manualDragEnabled = currentRole === "admin" && !state.sortTriggeredTop;
+
+  tbody.innerHTML = ids.map((id, idx)=>{
+    const c = state.coins[id];
+    const isHit = c.triggered.length > 0;
+    const priceTxt = c.price != null ? `$${formatPrice(c.price)}` : null;
+    const hasNote = !!(c.note && c.note.trim());
+
+    let changeHtml = `<div class="change24 na">24s: —</div>`;
+    if(typeof c.change24h === "number"){
+      const up = c.change24h >= 0;
+      changeHtml = `<div class="change24 ${up?'up':'down'}">${up?'▲':'▼'} %${Math.abs(c.change24h).toFixed(2)} (24s)</div>`;
+    }
+
+    const alarmItems = c.alerts.map((level, i)=>{
+      const done = c.triggered.includes(level);
+      const dist = c.price != null ? distanceToLevel(c.price, level) : null;
+      let distTxt = "";
+      if(done){
+        distTxt = `<span class="dist">✓ ulaşıldı</span>`;
+      }else if(dist != null){
+        distTxt = dist >= 0
+          ? `<span class="dist">%${dist.toFixed(1)} uzakta</span>`
+          : `<span class="dist">✓ geçildi</span>`;
+      }
+      return `<li class="${done ? 'done':''}">${i+1}. K: $${level} ${distTxt}
+        <button class="lvl-x edit-only" data-remove-alert="${id}" data-value="${level}" title="Alarmı sil">✕</button>
+      </li>`;
+    }).join("");
+
+    const amountVal = c.amount != null ? c.amount : "";
+    const amountValueTxt = (c.amount && c.price != null) ? `≈ ${formatUsd(c.amount * c.price)}` : "";
+
+    return `
+      <tr class="${isHit ? 'hit':''}" data-row-id="${id}" draggable="${manualDragEnabled}">
+        <td class="row-num">
+          <span class="drag-handle edit-only ${manualDragEnabled ? '' : 'disabled'}" title="${manualDragEnabled ? 'Sürükleyerek sırala' : 'Sürüklemek için otomatik sıralamayı kapat'}">☰</span>
+        </td>
+        <td class="row-num mono">${idx + 1}</td>
+        <td>
+          <a class="coin-symbol" href="https://www.coingecko.com/en/coins/${id}" target="_blank" rel="noopener noreferrer" title="CoinGecko'da aç">${c.symbol}</a>
+          <div class="coin-fullname">${escapeHtml(c.name)}</div>
+          <div class="amount-row">
+            <label>Adet:</label>
+            <input type="number" step="any" min="0" placeholder="0" value="${amountVal}" data-amount-input="${id}" ${currentRole!=="admin"?"readonly":""}>
+          </div>
+          ${amountValueTxt ? `<div class="amount-value">${amountValueTxt}</div>` : ""}
+        </td>
+        <td>
+          <div class="price ${priceTxt?'':'na'}">${priceTxt || 'yükleniyor...'}</div>
+          ${changeHtml}
+        </td>
+        <td>
+          ${isHit ? '<span class="tag-hit">ALIM NOKTASI</span><br>' : ''}
+          ${alarmItems ? `<ul class="alarm-list">${alarmItems}</ul>` : '<span style="color:var(--muted);font-size:12px;">henüz alarm yok</span>'}
+        </td>
+        <td>
+          <button class="note-btn ${hasNote ? 'has-note':''}" data-open-note="${id}">
+            ${hasNote ? escapeHtml(c.note) : (currentRole==="admin" ? 'Not ekle...' : '(not yok)')}
+          </button>
+        </td>
+        <td class="edit-only">
+          <div class="alert-add">
+            <input type="number" step="any" placeholder="$ fiyat" data-alert-input="${id}">
+            <button class="btn-ghost" data-alert-add="${id}">Ekle</button>
+          </div>
+        </td>
+        <td class="row-remove edit-only">
+          <button class="btn-icon" data-remove-coin="${id}" title="Listeden çıkar">✕</button>
+        </td>
+      </tr>
+    `;
+  }).join("");
+
+  // --- event bindings ---
+  tbody.querySelectorAll("[data-remove-coin]").forEach(b=>{
+    b.addEventListener("click", ()=>removeCoin(b.dataset.removeCoin));
+  });
+  tbody.querySelectorAll("[data-open-note]").forEach(b=>{
+    b.addEventListener("click", ()=>openNoteModal(b.dataset.openNote));
+  });
+  tbody.querySelectorAll("[data-remove-alert]").forEach(b=>{
+    b.addEventListener("click", ()=>removeAlert(b.dataset.removeAlert, parseFloat(b.dataset.value)));
+  });
+  tbody.querySelectorAll("[data-alert-add]").forEach(b=>{
+    b.addEventListener("click", ()=>{
+      const id = b.dataset.alertAdd;
+      const input = tbody.querySelector(`[data-alert-input="${id}"]`);
+      const val = parseFloat(input.value);
+      if(!isNaN(val) && val > 0){ addAlert(id, val); input.value = ""; }
+    });
+  });
+  tbody.querySelectorAll("[data-alert-input]").forEach(inp=>{
+    inp.addEventListener("keydown", (e)=>{
+      if(e.key === "Enter"){
+        const id = inp.dataset.alertInput;
+        const val = parseFloat(inp.value);
+        if(!isNaN(val) && val > 0){ addAlert(id, val); inp.value = ""; }
+      }
+    });
+  });
+  tbody.querySelectorAll("[data-amount-input]").forEach(inp=>{
+    inp.addEventListener("change", ()=> setAmount(inp.dataset.amountInput, inp.value));
+    inp.addEventListener("keydown", (e)=>{ if(e.key === "Enter") inp.blur(); });
+  });
+
+  // --- sürükle-bırak (sadece manuel sıralama modunda) ---
+  if(manualDragEnabled){
+    tbody.querySelectorAll("tr[draggable='true']").forEach(row=>{
+      row.addEventListener("dragstart", ()=>{
+        dragSourceId = row.dataset.rowId;
+        row.classList.add("dragging");
+      });
+      row.addEventListener("dragend", ()=>{
+        row.classList.remove("dragging");
+        tbody.querySelectorAll("tr").forEach(r=>r.classList.remove("drag-over"));
+      });
+      row.addEventListener("dragover", (e)=>{
+        e.preventDefault();
+        row.classList.add("drag-over");
+      });
+      row.addEventListener("dragleave", ()=>{
+        row.classList.remove("drag-over");
+      });
+      row.addEventListener("drop", (e)=>{
+        e.preventDefault();
+        row.classList.remove("drag-over");
+        const targetId = row.dataset.rowId;
+        if(!dragSourceId || dragSourceId === targetId) return;
+        const from = state.order.indexOf(dragSourceId);
+        const to = state.order.indexOf(targetId);
+        if(from === -1 || to === -1) return;
+        state.order.splice(from, 1);
+        state.order.splice(to, 0, dragSourceId);
+        saveState();
+        dragSourceId = null;
+        render();
+      });
+    });
+  }
+
+  updateTabTitle();
+}
+
+// ---------- Başlat ----------
+document.getElementById("logoutBtn").addEventListener("click", async ()=>{
+  await fetch("/api/logout", { method: "POST" });
+  window.location.href = "/login";
+});
+
+function applyRoleUI(){
+  const badge = document.getElementById("roleBadge");
+  if(currentRole === "admin"){
+    badge.textContent = "🔑 Admin (düzenleyebilirsin)";
+    badge.className = "status admin";
+    document.body.classList.remove("guest-mode");
+  }else{
+    badge.textContent = "👁 Guest (sadece izleme)";
+    badge.className = "status guest";
+    document.body.classList.add("guest-mode");
+  }
+}
+
+async function init(){
+  const role = await fetchMe();
+  if(!role) return; // fetchMe zaten /login'e yönlendirdi
+  currentRole = role;
+  applyRoleUI();
+
+  state = await fetchState();
+
+  if(typeof Notification !== "undefined" && Notification.permission === "default"){
+    Notification.requestPermission();
+  }
+
+  render();
+  refreshPrices();
+  setInterval(refreshPrices, CHECK_INTERVAL_MS);
+  // Diğer kullanıcının (admin/guest) yaptığı değişiklikleri de görebilmek için
+  // sunucudaki ortak veriyi periyodik olarak tekrar çekiyoruz.
+  setInterval(async ()=>{
+    const fresh = await fetchState();
+    // Sadece coin/alarm/not/miktar verisini güncelle, fiyatları koru (az önce çekilmiş olabilir)
+    Object.keys(fresh.coins).forEach(id=>{
+      if(state.coins[id] && state.coins[id].price != null){
+        fresh.coins[id].price = state.coins[id].price;
+        fresh.coins[id].change24h = state.coins[id].change24h;
+      }
+    });
+    state = fresh;
+    render();
+  }, 20000);
+}
+
+init();
+</script>
+</body>
+</html>
